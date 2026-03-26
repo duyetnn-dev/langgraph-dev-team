@@ -1,0 +1,41 @@
+#!/usr/bin/env sh
+. "$(dirname -- "$0")/_/husky.sh"
+
+# Check Prettier standards
+yarn lint ||
+(
+  echo 'Your code standards are not stable.
+    Run yarn lint:fix, add changes and try commit again.';
+  false;
+)
+
+# Check Prettier standards
+yarn prettier:check ||
+(
+  echo 'Your styling looks disgusting.
+    Run yarn prettier:fix, add changes and try commit again.';
+  false;
+)
+
+# Check tsconfig standards
+yarn check-types ||
+(
+  echo 'Failed Type check.
+    Are you seriously trying to write that? Make the changes required above.'
+  false;
+)
+
+echo '=================>>>>>>>>>> FROM'
+
+echo '
+  """""""""  """"                """"   """""""""   """""""""   """"""""""
+  """""""""   """"              """"    """""""""   """""""""   """"""""""
+     """       """"            """"        """      ""          """"
+     """        """"          """"         """      ""          """"        
+     """         """"        """"          """      """""""""   """"
+     """          """"      """"           """      """""""""   """"
+     """           """"    """"            """      ""          """"
+  """""""""          """"""""           """""""""   """""""""   """"""""""
+  """""""""            """"             """""""""   """""""""   """"""""""
+'
+echo '          THANK YOU FOR DOING SO WELL! <<<<<<<================='
