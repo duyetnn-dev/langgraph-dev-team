@@ -1,7 +1,9 @@
-import json
+import os, json
 from langchain_openai import ChatOpenAI
 from langchain_core.messages import HumanMessage, SystemMessage
 from state import GraphState
+
+REACT_PROJECT_PATH = os.getenv("REACT_PROJECT_PATH", "./output")
 
 TESTER_SYSTEM_PROMPT = """Bạn là QA Engineer chuyên React 19 + TypeScript + Ant Design v6.
 
@@ -25,27 +27,46 @@ hoặc
 VERDICT: FAIL
 Kèm bug cụ thể: [FILE: src/...] mô tả lỗi"""
 
+def _read_generated_files(files: dict, project_root: str) -> dict:
+    """
+    [MỚI] Đọc nội dung file thực tế từ disk thay vì dùng in-memory content bị cắt.
+    Trả về dict {path: content} với đủ context để review.
+    """
+    result = {}
+    for rel_path in files.keys():
+        full_path = os.path.join(project_root, rel_path)
+        try:
+            with open(full_path, encoding="utf-8") as f:
+                content = f.read()
+            # Giữ tối đa 1200 ký tự — đủ để Tester đánh giá structure + imports
+            result[rel_path] = content[:1200] + ("..." if len(content) > 1200 else "")
+        except FileNotFoundError:
+            result[rel_path] = "[FILE NOT FOUND ON DISK]"
+    return result
+
 def tester_node(state: GraphState) -> GraphState:
     iteration = state.get("iteration", 0)
     print(f"\n🧪 [Tester] Kiểm thử lần {iteration + 1}...")
 
-    llm = ChatOpenAI(model="gpt-4o", temperature=0.1, max_tokens=1000)
+    llm = ChatOpenAI(model="gpt-5.4-nano", max_completion_tokens=4000)
+    project_root = os.path.abspath(REACT_PROJECT_PATH)
 
     files = state.get("generated_files") or {}
-    files_summary = {
-        path: {"lines": len(c.split("\n")), "content": c[:400] + "..."}
-        for path, c in files.items()
-    }
+    files_content = _read_generated_files(files, project_root)
 
-    response = llm.invoke([
-        SystemMessage(content=TESTER_SYSTEM_PROMPT),
-        HumanMessage(content=f"""
-REQUIREMENTS: {state.get('requirements','')[:500]}
+    try:
+        response = llm.invoke([
+            SystemMessage(content=TESTER_SYSTEM_PROMPT),
+            HumanMessage(content=f"""
+REQUIREMENTS: {state.get('requirements','')[:800]}
 
 FILES ({len(files)} files):
-{json.dumps(files_summary, ensure_ascii=False, indent=2)}
+{json.dumps(files_content, ensure_ascii=False, indent=2)}
 """),
-    ])
+        ])
+    except Exception as e:
+        print(f"[Tester] LLM error: {e}")
+        return {**state, "error": f"Tester LLM error: {e}"}
 
     report = response.content
     test_passed = "VERDICT: PASS" in report

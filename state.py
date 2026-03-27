@@ -10,3 +10,4 @@ class GraphState(TypedDict):
     test_passed: Optional[bool]
     iteration: int
     messages: List[str]
+    error: Optional[str]                        # track lỗi runtime

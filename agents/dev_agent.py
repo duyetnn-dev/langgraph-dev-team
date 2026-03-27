@@ -59,10 +59,9 @@ OUTPUT: Chỉ trả về JSON thuần (không markdown, không giải thích):
 
 DEV_FIX_PROMPT = """Bạn là Senior Frontend Developer.
 Fix các lỗi Tester báo cáo. Giữ nguyên cấu trúc file, chỉ sửa nội dung lỗi.
-Trả về JSON với đầy đủ nội dung các file cần sửa."""
+Trả về JSON thuần với đầy đủ nội dung các file cần sửa."""
 
 def _read_file(path: str) -> str:
-    """Đọc nội dung file hiện có, trả về empty string nếu không tồn tại."""
     try:
         with open(path, encoding="utf-8") as f:
             return f.read()
@@ -91,15 +90,13 @@ def dev_node(state: GraphState) -> GraphState:
     iteration = state.get("iteration", 0)
     print(f"\n💻 [Dev] Đang viết code (lần {iteration + 1})...")
 
-    llm = ChatOpenAI(model="gpt-4o", temperature=0.2, max_tokens=4000)
+    llm = ChatOpenAI(model="gpt-5.4-mini", max_tokens=20000)
     project_root = os.path.abspath(REACT_PROJECT_PATH)
 
     if iteration == 0:
-        # Đọc routes.tsx hiện tại để Dev agent biết phải append vào đâu
         current_routes = _read_file(
             os.path.join(project_root, "src/routes/routes.tsx")
         )
-
         system = DEV_SYSTEM_PROMPT
         user_content = f"""REQUIREMENTS:
 {state['requirements']}
@@ -117,29 +114,35 @@ Hãy sinh các file cần thiết và cập nhật routes.tsx bằng cách thêm
     else:
         system = DEV_FIX_PROMPT
         current = state.get("generated_files") or {}
+        # [FIX] Gửi đủ 800 ký tự thay vì 300 để Dev hiểu ngữ cảnh đủ để fix đúng
         user_content = f"""FILES HIỆN TẠI:
-{json.dumps({k: v[:300]+'...' for k,v in current.items()}, ensure_ascii=False, indent=2)}
+{json.dumps({k: v[:800]+'...' for k,v in current.items()}, ensure_ascii=False, indent=2)}
 
 BUG REPORT TỪ TESTER:
 {state.get('test_report', '')}
 
 Chỉ trả về các file cần FIX."""
 
-    response = llm.invoke([
-        SystemMessage(content=system),
-        HumanMessage(content=user_content),
-    ])
+    # Bọc LLM call trong try/except để không crash toàn workflow
+    try:
+        response = llm.invoke([
+            SystemMessage(content=system),
+            HumanMessage(content=user_content),
+        ])
+    except Exception as e:
+        print(f"[Dev] LLM error: {e}")
+        return {**state, "error": f"Dev LLM error: {e}"}
 
     try:
         new_files = _extract_json(response.content)
     except json.JSONDecodeError as e:
         print(f"[Dev] JSON parse error: {e}")
+        # Fallback thay vì crash — ghi raw content vào file placeholder
         new_files = {
             "src/views/pages/generated-page/GeneratedPage.tsx": response.content
         }
 
     all_files = {**(state.get("generated_files") or {}), **new_files}
-
     written = _write_files(new_files, project_root)
     print(f"[Dev] Ghi {len(written)} files vào {project_root}")
 
@@ -151,4 +154,5 @@ Chỉ trả về các file cần FIX."""
         "code": json.dumps(all_files, ensure_ascii=False, indent=2),
         "generated_files": all_files,
         "messages": messages,
+        "error": None,  # Reset error sau lần fix thành công
     }

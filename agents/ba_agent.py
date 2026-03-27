@@ -11,7 +11,7 @@ Nhiệm vụ: Phân tích yêu cầu từ PO và tạo ra một bộ requirement
 Trả lời bằng tiếng Việt, format rõ ràng với đánh số."""
 
 def ba_node(state: GraphState) -> GraphState:
-    llm = ChatOpenAI(model="gpt-4o", temperature=0.3)
+    llm = ChatOpenAI(model="gpt-5.4-mini", max_completion_tokens=6000)
     print("\n📋 [BA] Đang phân tích requirements...")
 
     response = llm.invoke([
