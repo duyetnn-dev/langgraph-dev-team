@@ -6,18 +6,22 @@ from agents.dev_agent import dev_node
 from agents.tester_agent import tester_node
 
 MAX_ITERATIONS = 3
+_FATAL_PREFIX = "fatal:"
 
 def should_continue(state: GraphState) -> str:
     """Router: quyết định sau Tester thì đi đâu tiếp."""
-    # Dùng `is True` thay vì truthy check để tránh None gây loop vô tận
     if state.get("test_passed") is True:
         return "end"
-    if state.get("error"):
-        print(f"\n❌ Dừng do lỗi: {state['error']}")
+
+    error = state.get("error") or ""
+    if error.startswith(_FATAL_PREFIX):
+        print(f"\n❌ Dừng do lỗi fatal: {error}")
         return "end"
+
     if state.get("iteration", 0) >= MAX_ITERATIONS:
         print(f"\n⚠️ Đã đạt giới hạn {MAX_ITERATIONS} lần fix. Dừng lại.")
         return "end"
+
     return "fix"
 
 def build_graph() -> StateGraph:

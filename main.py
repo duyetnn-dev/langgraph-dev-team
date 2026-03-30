@@ -21,7 +21,8 @@ def run_workflow(po_request: str):
         "test_report": None,
         "test_passed": False,
         "iteration": 0,
-        "messages": []
+        "messages": [],
+        "error": None,
     }
 
     final_state = None
@@ -36,14 +37,18 @@ def run_workflow(po_request: str):
     print(f"✅ Test passed : {final_state.get('test_passed')}")
     print(f"🔄 Iterations  : {final_state.get('iteration')}")
 
-    # In danh sách file đã ghi vào React project
+    if final_state.get("error"):
+        print(f"❌ Error       : {final_state.get('error')}")
+
     files = final_state.get("generated_files") or {}
     if files:
         print(f"\n📁 Files đã ghi vào React project ({len(files)} files):")
         for path in files:
             print(f"   ✍️  output/{path}")
-    
-    print("\n🧪 TEST REPORT:\n", final_state.get("test_report", "")[:500])
+
+    report = final_state.get("test_report", "")
+    if report:
+        print(f"\n🧪 TEST REPORT:\n{report}")
 
     return final_state
 
